@@ -1,7 +1,7 @@
 #pragma once
 #import "ApplePlatform.h"
 #import "AD.h"
-#define AFP_VERSION @"1.4.1"
+#define AFP_VERSION @"1.6.1"
 #define AFP_AGENT @"org.local.afpserver.metadata"
 NSString *S(id x);
 NSString *Trim(NSString *s);
@@ -33,8 +33,17 @@ NSArray *Accounts(void);
 NSString *BundleRoot(void);
 NSString *HelperPath(void);
 NSDictionary *AdminCall(NSDictionary *request,NSString *secret);
+BOOL AFPMatchesConnection(NSDictionary *row,NSDictionary *selection);
 NSDictionary *AdminExecute(NSDictionary *request);
 int AdminMain(NSString *requestPath);
+BOOL AFPConfigNeedsFolderAccess(NSString *config,uid_t user);
+BOOL AFPForegroundServerActive(void);
+NSDictionary *AFPStopForegroundServer(void);
+NSDictionary *AFPStartForegroundServer(NSDictionary *request);
+NSDictionary *AFPServeForeground(NSDictionary *request,int directory);
+int AFPFolderProbeMain(uid_t user);
+NSDictionary *AFPProbeFolder(NSString *path,BOOL writeTest);
+NSArray *AFPResolveFolderGrants(NSArray *records,NSArray *shares);
 NSDictionary *MetadataRun(NSDictionary *prefs,BOOL repair,BOOL background);
 NSDictionary *MetadataTest(NSDictionary *prefs);
 NSDictionary *MetadataCopy(NSDictionary *prefs,NSString *source,NSString *target);

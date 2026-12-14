@@ -1,0 +1,2 @@
+The public guide uses six original illustrations drawn in Source/GuideArtwork.h.
+The Xcode target excludes this folder. Keep private captures out of releases.

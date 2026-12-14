@@ -22,3 +22,6 @@ afp.conf.*
 .env.*
 *.pem
 *.key
+
+# Local Mac OS 9 captures are for personal use only.
+Resources/ChooserGuide/*.png

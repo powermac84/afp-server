@@ -71,6 +71,7 @@
 				"8423A502BB7C29046319C1DC",
 				"9BACC2799D5AF452AF5335B5",
 				"C5E587B914EC1A034E188565",
+				"03AE774DD188AA8E72FBA533",
 			);
 			"isa" = "PBXSourcesBuildPhase";
 			"runOnlyForDeploymentPostprocessing" = "0";
@@ -85,7 +86,7 @@
 				"CODE_SIGNING_REQUIRED" = "YES";
 				"CODE_SIGN_IDENTITY" = "-";
 				"CODE_SIGN_STYLE" = "Manual";
-				"CURRENT_PROJECT_VERSION" = "141";
+				"CURRENT_PROJECT_VERSION" = "161";
 				"DEBUG_INFORMATION_FORMAT" = "dwarf";
 				"ENABLE_APP_SANDBOX" = "NO";
 				"ENABLE_HARDENED_RUNTIME" = "NO";
@@ -105,7 +106,7 @@
 					"$(SRCROOT)/Source",
 				);
 				"MACOSX_DEPLOYMENT_TARGET" = "13.0";
-				"MARKETING_VERSION" = "1.4.1";
+				"MARKETING_VERSION" = "1.6.1";
 				"ONLY_ACTIVE_ARCH" = "YES";
 				"SDKROOT" = "macosx";
 			};
@@ -238,12 +239,29 @@
 			"fileRef" = "906AEFD57DB10AC78DF2C027";
 			"isa" = "PBXBuildFile";
 		};
+		"F18E1610C000A000F0000000" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.c.h";
+			"path" = "ConnectionGuide.h";
+			"sourceTree" = "<group>";
+		};
+		"F18E1610C000A000F0000001" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.c.h";
+			"path" = "GuideArtwork.h";
+			"sourceTree" = "<group>";
+		};
 		"339D9193449CA1369236350E" = {
 			"children" = (
 				"14EFCD549BF86BEA5285AD9A",
 				"FC8F88754C5805655CF68E4A",
 				"9F92B98A724020357A398E30",
 				"D06EA9586D4E61CB76262D96",
+				"F18E1600C000A000F0000002",
+				"F18E1610C000A000F0000000",
+				"F18E1610C000A000F0000001",
+				"F18E1600C000A000F0000001",
+				"F18E1600C000A000F0000000",
 				"B5125537FB7B23AFC44D2577",
 				"41E05FF5DB9F228F97E81F94",
 				"64FE7BEA9C366BB53F921220",
@@ -253,6 +271,7 @@
 				"2931BE0CB0D6E008A4953264",
 				"74762809CD16BC268F05D73D",
 				"B6EC2F37543C704045EA646A",
+				"FF59BA59C4CDD2DE14262C15",
 			);
 			"isa" = "PBXGroup";
 			"path" = "Source";
@@ -400,6 +419,8 @@
 				"20E6E08DC047E0A29CA34692",
 				"4E6F557510E7876BB87708DE",
 				"152E3EE983F642FD8F8E158B",
+				"4091B8A442D92D51443A5FB4",
+				"F18E1600C000A000F0000003",
 			);
 			"isa" = "PBXGroup";
 			"path" = "Tests";
@@ -512,6 +533,7 @@
 				"06EE5A665529659BC8FED308",
 				"0BBC55597A0A35FAA6237B08",
 				"F76F118A22A6B4F70F34BF3F",
+				"B4B3FC9D01B5823FC68BB219",
 			);
 			"isa" = "PBXSourcesBuildPhase";
 			"runOnlyForDeploymentPostprocessing" = "0";
@@ -558,7 +580,7 @@
 				"CODE_SIGNING_REQUIRED" = "YES";
 				"CODE_SIGN_IDENTITY" = "-";
 				"CODE_SIGN_STYLE" = "Manual";
-				"CURRENT_PROJECT_VERSION" = "141";
+				"CURRENT_PROJECT_VERSION" = "161";
 				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
 				"ENABLE_APP_SANDBOX" = "NO";
 				"ENABLE_HARDENED_RUNTIME" = "NO";
@@ -577,7 +599,7 @@
 					"$(SRCROOT)/Source",
 				);
 				"MACOSX_DEPLOYMENT_TARGET" = "13.0";
-				"MARKETING_VERSION" = "1.4.1";
+				"MARKETING_VERSION" = "1.6.1";
 				"SDKROOT" = "macosx";
 			};
 			"isa" = "XCBuildConfiguration";
@@ -709,6 +731,8 @@
 				"34E0B8EB800671D1F0F0B9C2",
 				"791B35E929BEEBE7463580B1",
 				"950C69BD36A9FA4F01A01D94",
+				"897FA6694FC2B5E6331901C4",
+				"C8428A1280D2C3B51F1F265B",
 			);
 			"isa" = "PBXSourcesBuildPhase";
 			"runOnlyForDeploymentPostprocessing" = "0";
@@ -855,6 +879,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "152E3EE983F642FD8F8E158B";
 		};
+		"FF59BA59C4CDD2DE14262C15" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.objc"; "path" = "FolderServer.m"; "sourceTree" = "<group>"; };
+		"03AE774DD188AA8E72FBA533" = { "isa" = "PBXBuildFile"; "fileRef" = "FF59BA59C4CDD2DE14262C15"; };
+		"B4B3FC9D01B5823FC68BB219" = { "isa" = "PBXBuildFile"; "fileRef" = "FF59BA59C4CDD2DE14262C15"; };
+		"897FA6694FC2B5E6331901C4" = { "isa" = "PBXBuildFile"; "fileRef" = "FF59BA59C4CDD2DE14262C15"; };
+		"4091B8A442D92D51443A5FB4" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.objc"; "path" = "FolderAccessTests.m"; "sourceTree" = "<group>"; };
+		"C8428A1280D2C3B51F1F265B" = { "isa" = "PBXBuildFile"; "fileRef" = "4091B8A442D92D51443A5FB4"; };
+		"F18E1600C000A000F0000000" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.h"; "path" = "ClassicHost.h"; "sourceTree" = "<group>"; };
+		"F18E1600C000A000F0000001" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.h"; "path" = "Interface.h"; "sourceTree" = "<group>"; };
+		"F18E1600C000A000F0000002" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.h"; "path" = "Presentation.h"; "sourceTree" = "<group>"; };
+		"F18E1600C000A000F0000003" = { "isa" = "PBXFileReference"; "lastKnownFileType" = "sourcecode.c.h"; "path" = "InterfaceChecks.h"; "sourceTree" = "<group>"; };
 	};
 	"rootObject" = "244210E48437B6556980A702";
 }

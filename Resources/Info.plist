@@ -24,6 +24,12 @@
 	<string>13.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>AFP Server asks for approval for explicit local server administration.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>AFP Server needs access to the share folders you choose in Downloads so your Classic Mac can use those folders in their current location.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>AFP Server needs access to share folders you choose on your Desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>AFP Server needs access to share folders you choose in Documents.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

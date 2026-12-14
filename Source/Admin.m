@@ -1,6 +1,10 @@
 #import "Core.h"
 #include <copyfile.h>
 static NSString *RString(NSDictionary *r,NSString *k){return S(r[k]);}
+// Set only after AdminMain has validated the request file and directory owner.
+// Internal restore/start paths must use this identity, not optional payload keys.
+static uid_t adminCallerUID;
+static uid_t AdminCaller(void){if(adminCallerUID<500)Fail(@"The administrator request's normal-user identity was not verified.");return adminCallerUID;}
 static NSString *CanonicalConfig(NSString *path) { return [[S(path)stringByStandardizingPath]stringByResolvingSymlinksInPath]; }
 static void ValidateServiceConfig(NSDictionary *install) {
     NSString *selected=CanonicalConfig(install[@"config"]),*service=CanonicalConfig(install[@"serviceConfig"]);
@@ -18,6 +22,13 @@ static void RequireInstalledService(NSDictionary *install) {
 }
 NSDictionary *AdminCall(NSDictionary *request,NSString *secret){
     NSString *action=RString(request,@"action");
+    if([action isEqualToString:@"stop"]&&AFPForegroundServerActive())return AFPStopForegroundServer();
+    if([@[@"start",@"restart"]containsObject:action]){
+        BOOL protected=AFPConfigNeedsFolderAccess(RString(request,@"config"),getuid());
+        if(protected||[request[@"folderAccess"]count]||AFPForegroundServerActive())return AFPStartForegroundServer(request);
+    }
+    if(AFPForegroundServerActive()&&[@[@"applyConfig",@"cnid",@"boot"]containsObject:action])
+        Fail(@"Stop the app-managed server before configuration or offline maintenance changes, then start it again to retain its folder grants.");
     if([action isEqualToString:@"start"]||[action isEqualToString:@"restart"]||([action isEqualToString:@"boot"]&&[request[@"enabled"]boolValue])) {
         NSDictionary *install=Installation(RString(request,@"config"));RequireInstalledService(install);ValidateServiceConfig(install);
     }
@@ -62,6 +73,8 @@ static BOOL WaitServer(BOOL on){NSDate *d=[NSDate dateWithTimeIntervalSinceNow:1
 static BOOL Loaded(NSString *label){return [label length]&&[Run(@"/bin/launchctl",@[@"print",[@"system/"stringByAppendingString:label]],4,nil)[@"ok"]boolValue];}
 static NSString *StartServer(NSDictionary *i){
     RequireInstalledService(i);ValidateServiceConfig(i);
+    if(AFPConfigNeedsFolderAccess(S(i[@"config"]),AdminCaller()))
+        Fail(@"Protected-folder shares must be started through the app-held folder-access session after login. No detached server was started.");
     if(AdminRunning(@"afpd")||AdminRunning(@"netatalk")){if(!WaitServer(YES))Fail(@"Netatalk is running but no AFP listener was verified. No duplicate server was started.");return @"AFP listener is already active.";}
     NSString *label=S(i[@"label"]),*plist=S(i[@"plist"]);NSMutableString *out=[NSMutableString string];
     if([label length]&&[plist length]&&[i[@"boot"]boolValue]){
@@ -113,6 +126,8 @@ static NSDictionary *ApplyConfig(NSDictionary *r){
     BOOL was=AdminRunning(@"afpd")||AdminRunning(@"netatalk");NSDictionary *install=Installation(path);ValidateActiveConfig(path,install,was);if(was){RequireInstalledService(install);ValidateServiceConfig(install);}
     NSString *old=ReadText(path),*expected=RString(r,@"expected"),*text=RString(r,@"text");if(![old isEqualToString:expected])Fail(@"afp.conf changed since it was opened. Refresh before saving; nothing was overwritten.");
     AFPConfig *cfg=[[AFPConfig alloc]initWithText:text];[cfg validate];
+    if(was&&([r[@"folderAccess"]count]||AFPConfigNeedsFolderAccess(path,AdminCaller())))
+        Fail(@"Stop Netatalk before editing protected-folder shares, then use Start to retain the folder grants. No configuration was changed.");
     NSDictionary *attrs=[[NSFileManager defaultManager]attributesOfItemAtPath:path error:NULL];if(![attrs[NSFileType]isEqualToString:NSFileTypeRegular])Fail(@"The config is not a regular file.");
     NSString *backup=[path stringByAppendingFormat:@".backup.%@",[[NSUUID UUID]UUIDString]];
     Checked(@"/usr/bin/ditto",@[@"--rsrc",@"--extattr",@"--acl",path,backup],30);chmod([backup fileSystemRepresentation],0600);
@@ -162,6 +177,8 @@ static NSDictionary *CreateUser(NSDictionary *r){
 }
 static NSDictionary *ConfigAndShare(NSDictionary *r){NSString *cfg=RString(r,@"config"),*section=RString(r,@"section");if(![[cfg lastPathComponent]isEqualToString:@"afp.conf"])Fail(@"Invalid config path.");AFPConfig *c=[[AFPConfig alloc]initWithText:ReadText(cfg)];for(NSDictionary *s in [c shares])if([[s[@"section"]lowercaseString]isEqualToString:[section lowercaseString]]){NSMutableDictionary *ret=[s mutableCopy];ret[@"root"]=SafeRoot(s[@"path"]);ret[@"global"]=[c global];return ret;}Fail(@"The selected share no longer exists in afp.conf.");}
 static NSDictionary *CNID(NSDictionary *r){NSDictionary *share=ConfigAndShare(r);NSString *root=share[@"root"],*cfg=RString(r,@"config");BOOL repair=[r[@"repair"]boolValue];if(!Tool(@"dbd"))Fail(@"Netatalk's dbd tool was not found.");BOOL was=AdminRunning(@"afpd")||AdminRunning(@"netatalk");NSDictionary *serverInstallation=Installation(@"");
+    if(was&&AFPConfigNeedsFolderAccess(S(serverInstallation[@"config"]),AdminCaller()))
+        Fail(@"Stop the protected-folder server in the app before CNID maintenance, then start it again from the app. No server was stopped or maintenance performed.");
     if(was){ValidateActiveConfig(serverInstallation[@"config"],serverInstallation,YES);RequireInstalledService(serverInstallation);ValidateServiceConfig(serverInstallation);}
     NSMutableString *out=[NSMutableString string];NSException *saved=nil;
     @try{
@@ -226,23 +243,74 @@ static NSDictionary *InstallPAM(void) {
     } @finally {if(pam>=0)close(pam);if(etc>=0)close(etc);if(local>=0)close(local);}
 }
 
-NSDictionary *AdminExecute(NSDictionary *r){
+BOOL AFPMatchesConnection(NSDictionary *row, NSDictionary *selection) {
+    if (![row[@"state"] isEqual:@"ESTABLISHED"])
+        return NO;
+    for (NSString *key in @[ @"pid", @"local", @"remote" ]) {
+        if (!S(selection[key]).length || ![row[key] isEqual:selection[key]])
+            return NO;
+    }
+    return YES;
+}
+
+NSDictionary *AdminExecute(NSDictionary *r) {
     if(geteuid()!=0)Fail(@"Administrator authorization is required.");NSString *action=RString(r,@"action");if([action isEqualToString:@"installPAM"])return InstallPAM();NSDictionary *install=Installation(RString(r,@"config"));
     if([action isEqualToString:@"snapshot"])return @{@"ok":@YES,@"message":@"Administrator snapshot captured.",@"snapshot":Snapshot(RString(r,@"config"))};
     if([action isEqualToString:@"start"])return Reply(YES,@"AFP server started.",StartServer(install));
     if([action isEqualToString:@"stop"])return Reply(YES,@"AFP server stopped.",StopServer(install));
     if([action isEqualToString:@"restart"])return Reply(YES,@"AFP server restarted.",RestartServer(install));
     if([action isEqualToString:@"applyConfig"])return ApplyConfig(r);
-    if([action isEqualToString:@"boot"]){BOOL enable=[r[@"enabled"]boolValue];if(enable){RequireInstalledService(install);ValidateServiceConfig(install);}NSString *brew=S(install[@"brew"]);NSMutableString *out=[NSMutableString string];if([brew length]){BOOL was=AdminRunning(@"afpd")||AdminRunning(@"netatalk");if(was)ValidateServiceConfig(install);[out appendString:Checked(brew,@[@"services",enable?@"start":@"stop",@"netatalk"],90)];if(!enable&&was)[out appendString:Checked(brew,@[@"services",@"run",@"netatalk"],90)];if((enable||was)&&!WaitServer(YES))Fail([@"Boot setting changed but server listener was not verified.\n"stringByAppendingString:out]);}else{NSString *label=S(install[@"label"]);if(![label length])Fail(@"No supported system LaunchDaemon was found.");[out appendString:Checked(@"/bin/launchctl",@[enable?@"enable":@"disable",[@"system/"stringByAppendingString:label]],8)];if(enable&&!AdminRunning(@"afpd"))[out appendString:StartServer(Installation(RString(r,@"config")))];}return Reply(YES,enable?@"AFP starts at system boot.":@"AFP boot startup is disabled.",out);}
+    if([action isEqualToString:@"boot"]){
+        BOOL enable=[r[@"enabled"]boolValue];BOOL protected=AFPConfigNeedsFolderAccess(S(install[@"config"]),AdminCaller());
+        if(enable&&protected)Fail(@"Protected-folder shares require the app after login; system-boot startup was not enabled.");
+        if(enable){RequireInstalledService(install);ValidateServiceConfig(install);}
+        NSString *brew=S(install[@"brew"]);NSMutableString *out=[NSMutableString string];BOOL was=AdminRunning(@"afpd")||AdminRunning(@"netatalk");
+        if([brew length]){
+            if(was)ValidateServiceConfig(install);
+            [out appendString:Checked(brew,@[@"services",enable?@"start":@"stop",@"netatalk"],90)];
+            BOOL restore=!enable&&was&&!protected;
+            if(restore)[out appendString:Checked(brew,@[@"services",@"run",@"netatalk"],90)];
+            if((enable||restore)&&!WaitServer(YES))Fail([@"Boot setting changed but server listener was not verified.\n"stringByAppendingString:out]);
+            if(!enable&&was&&protected&&!WaitServer(NO))Fail(@"Boot startup was disabled, but the server stop is not yet confirmed. Review Overview before starting again.");
+        }else{
+            NSString *label=S(install[@"label"]);if(![label length])Fail(@"No supported system LaunchDaemon was found.");
+            [out appendString:Checked(@"/bin/launchctl",@[enable?@"enable":@"disable",[@"system/"stringByAppendingString:label]],8)];
+            if(!enable&&was&&protected)[out appendString:StopServer(install)];
+            if(enable&&!was)[out appendString:StartServer(Installation(RString(r,@"config")))];
+        }
+        if(!enable&&was&&protected)[out appendString:@"\nNetatalk remains stopped. Use Start in AFP Server after login to retain the protected-folder grants.\n"];
+        return Reply(YES,enable?@"AFP starts at system boot.":@"AFP boot startup is disabled.",out);
+    }
     if([action isEqualToString:@"createUser"])return CreateUser(r);
     if([action isEqualToString:@"resetPassword"]){NSString *name=RString(r,@"user");if(!ManagedUser(name))Fail(@"Only passwords for accounts created by this app may be reset.");SetPassword(name,Password(r));return Reply(YES,@"Account password changed and verified.",@"No password was logged or saved by the app.");}
     if([action isEqualToString:@"deleteUser"]){NSString *name=RString(r,@"user");if(!ManagedUser(name))Fail(@"Only app-managed sharing accounts may be removed.");return Reply(YES,@"Sharing account removed. No user files were deleted.",Checked(@"dscl",@[@".",@"-delete",[@"/Users/"stringByAppendingString:name]],12));}
     if([action isEqualToString:@"grantACL"]){NSDictionary *s=ConfigAndShare(r);NSString *name=RString(r,@"user");ValidateUser(name);Checked(@"/usr/bin/dscl",@[@".",@"-read",[@"/Users/"stringByAppendingString:name],@"UniqueID"],5);BOOL ro=[r[@"readOnly"]boolValue];NSString *rights=ro?@"list,search,readattr,readextattr,readsecurity,file_inherit,directory_inherit":@"list,add_file,search,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,readsecurity,file_inherit,directory_inherit";NSString *ace=[NSString stringWithFormat:@"user:%@ allow %@",name,rights];NSString *before=Checked(@"/bin/ls",@[@"-led",s[@"root"]],5);NSString *out=Checked(@"/bin/chmod",@[@"+a",ace,s[@"root"]],8);return Reply(YES,@"Inheritable folder permission added; existing files were not changed recursively.",[NSString stringWithFormat:@"Before:\n%@\n%@\nAfter:\n%@\nAFP allowlists and file permissions are separate. Read-only permissions do not revoke existing write permissions.",before,out,Checked(@"/bin/ls",@[@"-led",s[@"root"]],5)]);}
-    if([action isEqualToString:@"disconnect"]){NSString *pid=RString(r,@"pid");if(!Match(@"^[0-9]+$",pid)||[pid intValue]<=1)Fail(@"Invalid session PID.");NSArray *rows=SocketRows(Run(@"lsof",@[@"-nP",@"-a",@"-c",@"afpd",@"-iTCP",@"-FpcufnT"],5,nil)[@"out"]);BOOL established=NO;for(NSDictionary *row in rows)if([row[@"pid"]isEqualToString:pid]){if([row[@"state"]isEqualToString:@"LISTEN"])Fail(@"This PID owns a listener. It will not be disconnected.");if([row[@"state"]isEqualToString:@"ESTABLISHED"])established=YES;}NSString *cmd=Trim(Run(@"/bin/ps",@[@"-p",pid,@"-o",@"comm="],4,nil)[@"out"]);if(!established||![[cmd lastPathComponent]isEqualToString:@"afpd"])Fail(@"The selected AFP connection no longer matches. Nothing was terminated.");if(kill([pid intValue],SIGTERM)!=0)Fail(@"Could not disconnect the selected process.");return Reply(YES,@"Disconnect request sent to the selected AFP session.",@"Its ongoing file operations may have been interrupted.");}
+    if ([action isEqualToString:@"disconnect"]) {
+        NSString *pid = RString(r, @"pid");
+        if (!Match(@"^[0-9]+$", pid) || [pid intValue] <= 1)
+            Fail(@"Invalid session PID.");
+        NSArray *rows =
+            SocketRows(Run(@"lsof", @[ @"-nP", @"-a", @"-c", @"afpd", @"-iTCP", @"-FpcufnT" ], 5, nil)[@"out"]);
+        BOOL established = NO;
+        for (NSDictionary *row in rows)
+            if ([row[@"pid"] isEqualToString:pid]) {
+                if ([row[@"state"] isEqualToString:@"LISTEN"])
+                    Fail(@"This PID owns a listener. It will not be disconnected.");
+                if (AFPMatchesConnection(row, r))
+                    established = YES;
+            }
+        NSString *cmd = Trim(Run(@"/bin/ps", @[ @"-p", pid, @"-o", @"comm=" ], 4, nil)[@"out"]);
+        if (!established || ![[cmd lastPathComponent] isEqualToString:@"afpd"])
+            Fail(@"The selected AFP connection no longer matches. Nothing was terminated.");
+        if (kill([pid intValue], SIGTERM) != 0)
+            Fail(@"Could not disconnect the selected process.");
+        return Reply(YES, @"Disconnect request sent to the selected AFP session.",
+                     @"Its ongoing file operations may have been interrupted.");
+    }
     if([action isEqualToString:@"cnid"])return CNID(r);
     Fail(@"This administrator action is not allowed.");
 }
-int AdminMain(NSString *path){NSDictionary *reply=nil;int lock=-1,directory=-1,fd=-1;
+int AdminMain(NSString *path){NSDictionary *reply=nil;int lock=-1,directory=-1,fd=-1;uid_t previousCaller=adminCallerUID;
     @try{
         if(geteuid()!=0)Fail(@"Run administrator operations through the app.");
         NSString *dir=[[path stringByDeletingLastPathComponent]stringByResolvingSymlinksInPath];
@@ -256,14 +324,19 @@ int AdminMain(NSString *path){NSDictionary *reply=nil;int lock=-1,directory=-1,f
         close(fd);fd=-1;
         NSDictionary *r=[NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
         if(![r isKindOfClass:[NSDictionary class]]||![r[@"callerUID"]isKindOfClass:[NSNumber class]]||[r[@"callerUID"]unsignedIntValue]!=a.st_uid)Fail(@"Invalid request owner.");
+        adminCallerUID=a.st_uid;
         if([S(r[@"secretPipe"])length]){
             NSString *pipe=RString(r,@"secretPipe");struct stat pa;
             if(![[[pipe stringByDeletingLastPathComponent]stringByResolvingSymlinksInPath]isEqualToString:dir]||![[pipe lastPathComponent]isEqualToString:@"password.fifo"]||fstatat(directory,"password.fifo",&pa,AT_SYMLINK_NOFOLLOW)||!S_ISFIFO(pa.st_mode)||pa.st_uid!=a.st_uid||(pa.st_mode&077)||pa.st_nlink!=1)Fail(@"Unsafe password channel.");
         }
         if(unlinkat(directory,"request.json",0))Fail(@"Cannot consume administrator request.");
+        if([S(r[@"action"])isEqualToString:@"startForeground"]){
+            reply=AFPServeForeground(r,directory);
+            NSData *out=[[JSON(reply)stringByAppendingString:@"\n"]dataUsingEncoding:NSUTF8StringEncoding];write(1,out.bytes,out.length);return 0;
+        }
         lock=open("/var/run/afpserver-control.lock",O_CREAT|O_RDWR|O_NOFOLLOW|O_CLOEXEC,0600);struct stat control;
         if(lock<0||fstat(lock,&control)||!S_ISREG(control.st_mode)||control.st_uid!=0||(control.st_mode&077)||control.st_nlink!=1||flock(lock,LOCK_EX|LOCK_NB)!=0)Fail(@"Another administrator operation is in progress or the control lock is unsafe.");reply=AdminExecute(r);
-    }@catch(NSException *e){reply=Reply(NO,[e reason],@"");}@finally{if(fd>=0)close(fd);if(directory>=0)close(directory);if(lock>=0){flock(lock,LOCK_UN);close(lock);}}
+    }@catch(NSException *e){reply=Reply(NO,[e reason],@"");}@finally{adminCallerUID=previousCaller;if(fd>=0)close(fd);if(directory>=0)close(directory);if(lock>=0){flock(lock,LOCK_UN);close(lock);}}
     NSData *out=[[JSON(reply)stringByAppendingString:@"\n"]dataUsingEncoding:NSUTF8StringEncoding];write(1,[out bytes],[out length]);return 0;
 }
 void OldAgentsRemove(void){

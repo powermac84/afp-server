@@ -4,116 +4,90 @@
 
 # AFP Server
 
-## Classic Macs. Modern storage.
+**Put a folder from your modern Mac on a Mac OS 9 desktop.** Leave the folder in Downloads, open Chooser on the old Mac and mount it like a disk. AFP Server shows you where to click and which address to type.
 
-**A native macOS control panel for Netatalk — from the first install to the last resource fork.**
+[**Download AFP Server 1.6.1 for macOS**](https://github.com/powermac84/afp-server/releases/download/v1.6.1/AFP-Server-1.6.1-macOS.zip) · [SHA-256](https://github.com/powermac84/afp-server/releases/download/v1.6.1/SHA256SUMS.txt) · [Release notes](RELEASE_NOTES.md) · [Test record](VALIDATION.md)
 
-Keep a vintage Mac connected to your present-day setup. AFP Server brings server controls, shares, connections, sharing accounts, Netatalk updates and Classic Mac metadata care into one AppKit application.
+AFP Server is a native AppKit control panel. [Netatalk](https://netatalk.io/) shares your files using **AFP over TCP/IP**. The app can install and update Netatalk through an existing [Homebrew](https://brew.sh/) installation. The connection requires no AppleTalk network stack on the server.
 
-[**Download for macOS**](https://github.com/powermac84/afp-server/releases/latest) · [What happens under the hood](#what-actually-happens) · [Validation](#tested-and-unverified)
+The universal app targets **macOS 13 or later** on Apple silicon and Intel. It is signed with Developer ID and has not been notarized by Apple. macOS may block it on first launch. Runtime testing used Apple silicon on macOS 27.2.
 
-Netatalk does the AFP file serving. This app manages it. Clients connect over **AFP/TCP/IP**; the app does not add an AppleTalk networking stack to modern macOS. This is an independent project, not an official Netatalk or Apple product.
+## On the modern Mac
 
-## Get started
+1. Unzip the download, move **AFP Server.app** to **Applications** and open it. Opening the app leaves the server in its current state.
+2. If you need Netatalk, choose **Updates → Check Now → Install Netatalk…**. If prompted, use **Finish AFP Setup…** to configure authentication. macOS asks for administrator approval for privileged actions.
+3. Check the path to Netatalk’s `afp.conf` in **Settings**. Use **Choose File…** if necessary. Under **Shares**, review existing shares or choose **Add Share…**. For a protected folder, select the share, click **Grant Folder Access…** and choose that exact folder in the macOS picker.
+4. Check **Shares → Edit… → Allowed users** and the account’s file permissions. Use **Accounts** to review local accounts or create a sharing account. For an account without a login shell, review the corresponding option in **Settings**.
+5. Click **Start Server**. In **Overview**, select the network interface the old Mac can reach if several are available. Open **Connection Guide…** for the illustrated walkthrough in English or German.
 
-1. Download `AFP-Server-1.4.1-macOS.zip` from [Releases](https://github.com/powermac84/afp-server/releases/latest), extract it and open **AFP Server.app**.
-2. If Netatalk is missing, open **Updates**, choose **Check now**, then **Install Netatalk**. The package workflow requires an existing [Homebrew](https://brew.sh/) installation.
-3. Select the real `afp.conf` in **Settings**, review its shares, then choose **Start** in **Overview**. Privileged server administration uses the normal macOS administrator prompt.
-4. On your Classic Mac, connect to the server's reachable IPv4 address using AppleShare over TCP/IP and your configured sharing account.
+Use a trusted local network. Keep AFP off the public internet. The app adds no encryption to AFP traffic. See [Security and data handling](SECURITY.md) for authentication, permissions, backups and diagnostic privacy.
 
-The downloadable app is a **universal macOS development build (Apple Silicon + Intel), locally ad-hoc signed and not Developer ID notarized**. It was tested on macOS 27.2. Opening on a different Mac has not been verified. The project targets macOS 13+, but that deployment target is not a claim of testing every macOS release. Use macOS's individual-app approval flow if required by your system.
+## On the Mac OS 9 computer
 
-## One window for the whole setup
+![The illustrated guide highlights AppleShare and Server IP Address in Chooser](assets/connection-guide.png)
 
-| Page | What it gives you |
+The guide also opens from **Help → Connect from Mac OS 9…**. Jump straight to the dialog on your screen. The illustrations use example names. The instructions show your configured server and shares.
+
+1. Click the desktop, then open the Apple menu and choose **Chooser**.
+2. Click **AppleShare** on the left. Click **Server IP Address…** below the server list, even if the list is empty.
+3. In **Enter the Server Address**, type the value in step 3 of the guide and click **Connect**. For example, an AFP URL of `afp://192.0.2.10:548` becomes `192.0.2.10`. The guide includes the port if it differs from 548.
+4. Choose **Registered User**. Enter the sharing account’s short name and password on the old Mac and click **Connect**. The guide never asks for credentials.
+5. Click the volume names and choose **OK**. Shift-click selects a contiguous range. The checkboxes on the right reconnect those volumes at startup.
+6. Close Chooser and double-click a mounted disk on the desktop.
+
+## Sharing a protected folder
+
+**Keep AFP Server running while sharing folders in Downloads, Desktop, Documents or supported cloud locations.** You can close the window. Quitting the menu bar app stops the server it supervises. Save your work and disconnect clients first. An independent Netatalk service can keep running after you quit.
+
+The app saves permission for the chosen folder in a macOS bookmark. Its helper checks access under the logged-in account at startup, including extended attributes. On writable shares it creates, tests and removes a temporary file. Pre-login boot startup cannot use these grants.
+
+If a share is missing, check both columns in **Overview**. **App Permission** covers local folder access. **AFP Access** shows the configured share mode. **Saved, unchecked** means the helper still needs to check a saved grant. Even after a successful check, AFP account rules and filesystem permissions determine what the client can open. Reconnect in Chooser after making changes.
+
+## Everyday controls
+
+| Task | Where to go |
 | --- | --- |
-| **Overview** | Start, stop and restart; detected interfaces, IPv4 addresses and listening sockets; useful failures instead of a successful command being mistaken for a running server. |
-| **Shares** | Native folder selection and editing of the selected configuration, with a preview, backup and validation before writing. |
-| **Connections** | Local and remote TCP endpoints; authenticated AFP sessions when `afpstats` is available and permitted. Process UIDs are shown separately from AFP usernames. |
-| **Accounts** | Existing local accounts, app-managed hidden sharing accounts, password changes for those managed accounts, and folder access rules. |
-| **Classic Metadata** | Inventory, conservative AppleDouble restoration, a real Type/Creator/resource-fork test file, verified import, and offline CNID maintenance. |
-| **Settings** | AFP settings and separate controls for app login, server boot startup and optional metadata care. |
-| **Activity & Diagnostics** | Action results, errors, local diagnostic output and access to logs and backups. |
-| **Updates** | Installed and latest stable Netatalk versions, manual checks, installation/update buttons and an optional daily check. |
+| Check the listener, folders or AFP URL | **Overview** (⌘1). Use **⌘R** to refresh. **Copy AFP Address** copies the full URL. |
+| Inspect a folder | **Shares** (⌘2). Highlighting a row leaves the maintenance target unchanged. **Set as Target** selects the share for account permissions and Classic Metadata. |
+| Check who is connected | **Connections** shows TCP endpoints and authenticated sessions when `afpstats` is available. The process UID and AFP username are separate. **Administrator Snapshot…** is a point-in-time report. |
+| Restart the server | **Server → Restart Server…**. Disconnect clients first. |
+| Check for Netatalk updates | **Updates** (⌘7). **Check Now** refreshes a stale result after an external package change. |
+| Review startup choices | **Settings** (⌘,). App login, server boot and automatic metadata care are independent options. |
+| Inspect logs and backups | **Activity → Logs & Backups**. Redact personal details before sharing reports. |
 
-## What actually happens
+## What changes on your Mac
 
-### Opening the app
+### Netatalk installation and updates
 
-The app reads its preferences, discovers Netatalk and its configuration, and refreshes local status. Opening it does not start the daemon or enable startup services. Closing its window leaves the menu-bar app running; quitting the app leaves an independently running Netatalk server alone.
+**Check daily while AFP Server is open** is on by default. It queries Netatalk’s public GitHub release endpoint roughly every 24 hours and stores the result locally. You can turn it off. A check never installs software.
 
-Administrator snapshots are timestamped snapshots, not a continuous privileged feed. Incomplete or unavailable session information is labelled accordingly. There are no invented transfer-speed figures.
+When you choose **Install Netatalk…** or **Update Netatalk…**, AFP Server requires the server and catalog daemons to be stopped. It backs up existing configurations, refreshes Homebrew and compares the stable version, source URL and SHA-256 with the published upstream release. If Homebrew is behind or the metadata differs, the operation stops. Known installations outside Homebrew are left in place.
 
-### Installing or updating Netatalk
+Homebrew runs as your normal user. The app checks the installed version and preserved configurations, then leaves the server stopped for review. A new default configuration can inherit settings from the previous one. Existing defaults and custom authentication policies are preserved.
 
-The app queries the official Netatalk GitHub repository for its latest **published stable release**. After you click Install or Update, it:
+### Configuration and accounts
 
-1. Requires Netatalk and its CNID daemons to be stopped. It does not disconnect clients for a package update.
-2. Saves and verifies private backups of existing configuration files.
-3. Refreshes Homebrew metadata and checks that Homebrew's stable version, source URL and source SHA-256 match the official upstream release.
-4. Runs Homebrew's Netatalk install or upgrade command as the logged-in user. Homebrew manages the package and its dependencies.
-5. Verifies the installed version and preserved configurations. A newly generated default configuration can inherit the previously selected settings; a pre-existing default is preserved.
-6. Reports the result and leaves the server stopped for your review.
+Review the proposed configuration before applying it. The app backs up the old file, checks for concurrent edits and writes atomically. Stop a server using protected folders before editing. Other changes may require a restart that interrupts clients. If restart verification fails, the app attempts a rollback and reports the result.
 
-A Homebrew formula that has not caught up with upstream produces an explanation, not an older package presented as the latest version. Known installations outside Homebrew are not automatically replaced.
+App-created sharing accounts are hidden local accounts without administrator access or interactive login shells. Password resets and account removal are limited to accounts the app created. Passwords pass through a private pipe, outside command arguments and activity logs. Removing the app leaves Netatalk, accounts, shared files, configuration, logs and backups in place.
 
-If AFP authentication setup is missing, **Finish AFP setup** offers the normal administrator approval flow for the supported OpenDirectory PAM policy. Existing custom policies are preserved. Package installation and updates do not run Homebrew as root.
+### Resource forks and Finder metadata
 
-### Regular checks, deliberate updates
+A Classic Mac file can carry a data fork, a resource fork and Finder Type and Creator codes. **Classic Metadata → Inspect** lets you check a share before changing it. Keep a recoverable backup and try maintenance on copies first.
 
-**Check daily while AFP Server is open** is enabled by default and can be switched off. It checks roughly every 24 hours while the application is running. You can also use **Check now**.
+- **Restore Missing…** backs up AppleDouble data, retains the sidecars and fills missing native attributes. It preserves conflicting metadata and pauses if clients are connected or their status is unknown. It cannot recreate lost resource-fork bytes.
+- **Import…** requires Netatalk’s `nad` 4.6 or later. It stages a copy, verifies file data and native metadata, then uses `nad mv -n` to protect existing destinations. It rejects symlinks and nested mounts in the source and retains failed imports for inspection.
+- **Catalog Database (CNID)** checks and repairs require an offline server. Repair also requires a recognized backup location.
 
-The check contacts GitHub's public release endpoint and stores the result locally. It does not install anything. There is no update-check service running after you quit the app. Installation always needs your click, and the current version gets an “up to date” state rather than an unnecessary reinstall.
+## Build and verification
 
-### Changing shares or server settings
-
-You review the new configuration before it is written. The app backs up the existing file, validates paths and settings, writes atomically and rejects a stale edit if another process changed the configuration in the meantime.
-
-Applying a change to a running server can restart it and interrupt clients; the confirmation explains this. Restart verification failures trigger rollback handling, and rollback failures are reported explicitly. A stopped server stays stopped.
-
-### Keeping Classic Mac files intact
-
-Classic Mac files can carry a data fork, a resource fork and Finder metadata such as Type and Creator codes. Copying the visible file alone can lose part of the file's meaning.
-
-Metadata restoration is scoped to the selected share. It backs up and retains the AppleDouble source, adds only missing native attributes and skips conflicting metadata. It pauses when clients are connected or their status cannot be established. It cannot reconstruct resource-fork contents that no longer exist.
-
-Import requires **Netatalk's `nad` 4.6 or newer**. The app confirms the destination is a recognised AFP volume, copies into a private staging folder, preserves missing native FinderInfo/resource-fork attributes, and verifies the source and copied contents before publishing through `nad mv -n`. Existing destinations are protected. Symlinks and nested mounted volumes in the source are rejected; failed imports retain staging data for inspection.
-
-CNID maintenance is an explicit offline operation. It confirms the daemon is stopped, requires a recognised database backup for repair, avoids a forced database wipe, and attempts to restore the previous running state afterward.
-
-### Accounts and startup
-
-New app-managed sharing accounts are local, hidden and non-administrator, with no interactive login shell. Passwords go to the helper through an in-memory pipe, never command arguments or app logs. Password resets and account deletion are limited to accounts the app manages. Share allowlists and filesystem permissions remain separate controls.
-
-App login, Netatalk server boot and metadata care are separate choices. Enabling the app's optional login or metadata services requires a stable location in `/Applications` or your user Applications folder. App removal preserves Netatalk, accounts, configuration, shared files and retained logs/backups.
-
-## Tested and unverified
-
-The 1.4.0 functional baseline was verified locally on **Apple Silicon, macOS 27.2, Xcode 27.2 and the macOS 27.2 SDK** on 30 October 2026:
-
-- **24 XCTest methods passed**, both normally and with AddressSanitizer/UndefinedBehaviorSanitizer.
-- All eight UI pages were launched, rendered and visually reviewed; the embedded helper passed its self-test.
-- Homebrew's real AFP test server returned the expected protocol response on a temporary port, then exited.
-- A real `nad` 4.6.1 import into an isolated SQLite-backed share retained Type `TEXT`, Creator `ttxt`, its data fork and exact resource-fork bytes, verified again through MacBinary export.
-- App and helper passed strict code-signature verification, including after ZIP extraction.
-
-The public 1.4.1 source uses generic examples. On 2 November 2026, its 24 XCTest methods passed again, normally and with AddressSanitizer/UndefinedBehaviorSanitizer, and the universal Release build completed. See [VALIDATION.md](VALIDATION.md) for the separate baseline and public-release test records.
-
-There has been no Classic Mac client/password test, Intel runtime test or older-macOS compatibility sweep. A real future-version upgrade was unavailable during validation; the update logic was checked with live release metadata, the already-current path, version/checksum tests and disposable configuration fixtures. Privileged real-account changes, boot registration and live-share repairs were not exercised against a user's existing data. External `nad` pathname arguments retain a limit against deliberately hostile, simultaneous path manipulation by a process with the same user rights.
-
-## Build from source
-
-Open `AFP Server.xcodeproj` in Xcode and select **AFP Server → My Mac**. The project builds the application and its separate embedded helper using Apple's SDK and local signing.
-
-The shared schemes are **AFP Server** and **AFP Server - Sanitizers**. To run the regular suite from the repository root:
+Open `AFP Server.xcodeproj` and choose **AFP Server → My Mac**. Xcode builds the app and its embedded helper. Building the project leaves Netatalk and startup services alone.
 
 ```sh
 xcodebuild -project "AFP Server.xcodeproj" \
   -scheme "AFP Server" -destination 'platform=macOS' test
 ```
 
-The source build does not install Netatalk, start the server or register background services.
+The **AFP Server - Sanitizers** scheme runs the suite with AddressSanitizer and UndefinedBehaviorSanitizer. The public 1.6.1 source passed 54 tests in both configurations. A physical Mac OS 9 client opened a protected share during 1.5 testing. The guide follows a Mac OS 9.2.2 session in an emulator with two simulated guest volumes. A physical client login with this release, Intel runtime and earlier macOS versions remain unverified. See [VALIDATION.md](VALIDATION.md) for test scope and limitations.
 
-## Credits
-
-Built by Patrick Alan Banfield. AFP serving and its command-line tools are provided by [Netatalk](https://netatalk.io/); package installation uses [Homebrew](https://brew.sh/). Apple and Macintosh names belong to their respective owners.
+Built by Patrick Alan Banfield. This independent project uses Netatalk and Homebrew and has no affiliation with Apple or the Netatalk project.

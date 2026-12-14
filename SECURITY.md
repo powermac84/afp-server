@@ -35,3 +35,12 @@ Local diagnostics can contain account names, file paths, addresses, and server o
 For a sensitive vulnerability, use GitHub's private vulnerability-reporting option if it is enabled for this repository. Otherwise request a private reporting channel in an issue without posting secrets or exploit details. Include the app version, macOS version, and a minimal description of the affected operation.
 
 See [VALIDATION.md](VALIDATION.md) for the tests actually performed and their limits.
+
+
+## App-held folder grants
+
+Protected-folder access is requested through the native folder picker. The app saves its bookmark in private per-user preferences and transfers an implicit bookmark through its private administrator request. The helper accepts grants only for exact configured share paths; stale, damaged, relabelled and missing grants are rejected.
+
+The helper retains the resolved grants while supervising foreground Netatalk. Before changing a running server, it checks folder and EA access in a separate native process after adopting the logged-in account's UID and group list. Writable shares receive a temporary file/EA check. These checks establish that account's helper access; AFP allowlists, other accounts and actual client behavior still require separate validation.
+
+A private FIFO ties the supervisor to the app lifetime. Its disappearance or an explicit stop requests shutdown of the owned server. The GUI offers Stop and Quit or Cancel and refuses silent detached restarts of protected-folder configurations. Pre-login boot startup does not provide app-held grants. Folder tokens and IPC files are not exported in diagnostics; the consumed request and session files are removed when the helper finishes.

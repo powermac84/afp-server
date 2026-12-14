@@ -1,39 +1,27 @@
-# AFP Server 1.4.1 — Classic Macs. Modern storage.
+# AFP Server 1.6.1 — Back to Chooser
 
-Vintage Macs still have things to say. AFP Server gives their file-sharing setup a native control panel on a modern Mac: start the server, choose the right share, see who's connected, keep Netatalk current, and look after the metadata that makes a Classic Mac file a Classic Mac file.
+The server list in Mac OS 9 is empty. Where do you type the address? Open **Connection Guide…** on the modern Mac and follow along in Chooser. Step 3 shows exactly what to enter, using the network interface you selected.
 
-**Netatalk runs the AFP server. AFP Server is the macOS app that manages it.** Clients connect over AFP/TCP/IP.
+[**Download AFP Server 1.6.1 for macOS**](https://github.com/powermac84/afp-server/releases/download/v1.6.1/AFP-Server-1.6.1-macOS.zip) · [SHA-256](https://github.com/powermac84/afp-server/releases/download/v1.6.1/SHA256SUMS.txt)
 
-## What's inside
+![AFP Server’s illustrated guide highlights the AppleShare connection controls](https://raw.githubusercontent.com/powermac84/afp-server/v1.6.1/assets/connection-guide.png)
 
-- A native AppKit app with eight pages for server status, shares, connections, accounts, Classic metadata, settings, diagnostics and updates.
-- **Install and update Netatalk from the app** using an existing Homebrew installation. The offered stable version, source URL and SHA-256 must match the official upstream release.
-- **Daily update checks while the app is open**, with a manual Check now button. New versions install after your click, with the server stopped.
-- Share configuration previews, verified backups, atomic writes, stale-edit protection and restart/rollback feedback.
-- Separate GUI login, server boot and metadata-care controls.
-- Conservative metadata restoration and verified `nad` import, including native FinderInfo/resource-fork preservation in a private staging folder before the final move.
-- A separate administrator helper for explicit privileged actions. The graphical app and Homebrew package operations run as the normal user.
+## New since 1.4.1
 
-This public release uses generic account/network examples and excludes machine-specific diagnostics, logs and configuration files.
+- **An illustrated guide in English and German.** Six steps take you from the Apple menu to mounted disks. Jump to the dialog in front of you. The guide shows the selected IPv4 address, adds a nonstandard port when needed and lists your configured shares. Enter your password only on the old Mac.
+- **Share a folder where it already lives.** In **Shares**, select a protected folder such as one in Downloads, choose **Grant Folder Access…** and select that folder in the macOS picker. The app saves the grant and the helper checks it at startup.
+- **A new native macOS interface.** Overview puts the server state, network address, folders and permissions together. Use the sidebar or jump to **Overview** (⌘1), **Shares** (⌘2) and **Updates** (⌘7). Press **⌘R** to refresh.
+- **Separate inspection and maintenance.** Click a share to inspect it. Choose **Set as Target** when you want account permissions and metadata tools to act on it. If a client disappears during a refresh, a new connection cannot inherit its selection by row number.
+- **Clearer update status.** If the installed Netatalk version changes outside the app, **Check Now** refreshes the comparison before you can install another update.
 
-## Download and open
+## Before you connect
 
-Download **`AFP-Server-1.4.1-macOS.zip`**, extract it and open **AFP Server.app**. Netatalk is installed separately through the app's Updates page; it is not bundled into the download.
+Unzip the download, move **AFP Server.app** to **Applications** and open it. The universal build targets macOS 13 or later on Apple silicon and Intel. It is Developer ID signed and has not been notarized by Apple. macOS may block it on first launch.
 
-This is a **universal macOS development build (Apple Silicon + Intel), ad-hoc signed and not Developer ID notarized**. Local verification used macOS 27.2. The macOS 13+ deployment target does not mean every older OS has been tested, and opening on another Mac has not been verified. Use macOS's individual-app approval flow if needed.
+Netatalk is a separate installation. With Homebrew already installed, choose **Updates → Check Now** and follow the prompts. Daily checks run while the app is open. Package changes require your approval and leave the server stopped. Check your shares, then click **Start Server**. Use AFP only on a trusted local network.
 
-## What changes when you click Install or Update?
+**Keep the app running for protected folders.** Closing the window is fine. Quitting stops the server the app supervises. Disconnect clients before stopping, editing protected shares or replacing the app. Pre-login server startup cannot use the app’s folder grants.
 
-The app first requires stopped AFP/CNID daemons and saves verified configuration backups. It refreshes Homebrew metadata, compares it with the official stable release, performs the package operation as your user, then verifies the installed version and preserved settings. A missing supported authentication policy can be completed through a normal macOS administrator prompt.
+[Setup and troubleshooting](https://github.com/powermac84/afp-server/blob/v1.6.1/README.md) · [Validation and limitations](https://github.com/powermac84/afp-server/blob/v1.6.1/VALIDATION.md) · [Security and data handling](https://github.com/powermac84/afp-server/blob/v1.6.1/SECURITY.md)
 
-It leaves the daemon stopped for review. It does not enable boot startup or install a package merely because an update check ran. If Homebrew is behind upstream, it explains the mismatch and leaves the package alone.
-
-## Validation
-
-The 1.4.0 functional baseline passed **24 XCTest methods normally and with ASan/UBSan**, eight-page UI verification, a real AFP protocol test server, and a real `nad` 4.6.1 import whose data and resource forks were checked through MacBinary export. Netatalk 4.6.1 was the tested package on 30 October 2026; the app checks live stable releases rather than pinning that version.
-
-The public 1.4.1 source passed the same **24 tests normally and with ASan/UBSan** on 2 November 2026, and its universal Release build completed. See [VALIDATION.md](https://github.com/powermac84/afp-server/blob/v1.4.1/VALIDATION.md) for the separate baseline and public-release records.
-
-A Classic Mac client/password login, Intel runtime, older-macOS sweep and real future-version package upgrade remain unverified. Use copies for the first metadata maintenance run on your own setup.
-
-Independent project by Patrick Alan Banfield. Built around the work of [Netatalk](https://netatalk.io/) and [Homebrew](https://brew.sh/).
+Independent project by Patrick Alan Banfield. File serving by [Netatalk](https://netatalk.io/).
